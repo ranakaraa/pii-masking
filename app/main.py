@@ -9,8 +9,8 @@ from app.db import Base, engine, get_db
 from app.models import Job
 from app.redis_client import redis_client
 from app.schemas import JobCreate, JobOut
+from app.config import QUEUE_KEY
 
-QUEUE_KEY = "jobs:queue"
 
 
 @asynccontextmanager
