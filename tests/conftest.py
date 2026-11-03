@@ -3,6 +3,7 @@ import os
 # app modülleri import edilirken bu değişkenler okunur
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://test:test@localhost:5432/test")
 os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
+os.environ["API_KEY"] = "test-key"
 
 import pytest
 from fastapi.testclient import TestClient
@@ -63,5 +64,5 @@ def client(db_engine, session_factory, fake_redis, monkeypatch):
 
     main.app.dependency_overrides[get_db] = override_get_db
     monkeypatch.setattr(main, "engine", db_engine)
-    yield TestClient(main.app)
+    yield TestClient(main.app, headers={"X-API-Key": "test-key"})
     main.app.dependency_overrides.clear()

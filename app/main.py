@@ -10,6 +10,7 @@ from app.models import Job
 from app.redis_client import redis_client
 from app.schemas import JobCreate, JobOut
 from app.config import QUEUE_KEY
+from app.security import require_api_key
 
 
 
@@ -33,7 +34,7 @@ def health():
     return {"status": "ok", "postgres": "ok", "redis": "ok"}
 
 
-@app.post("/jobs", response_model=JobOut, status_code=202)
+@app.post("/jobs", response_model=JobOut, status_code=202, dependencies=[Depends(require_api_key)])
 def create_job(payload: JobCreate, db: Session = Depends(get_db)):
     job = Job(input_text=payload.text)
     db.add(job)
@@ -42,7 +43,7 @@ def create_job(payload: JobCreate, db: Session = Depends(get_db)):
     return job
 
 
-@app.get("/jobs/{job_id}", response_model=JobOut)
+@app.get("/jobs/{job_id}", response_model=JobOut, dependencies=[Depends(require_api_key)])
 def get_job(job_id: UUID, db: Session = Depends(get_db)):
     job = db.get(Job, job_id)
     if job is None:
