@@ -1,11 +1,11 @@
 import logging
 import time
-from uuid import UUID
-
 import redis
+from uuid import UUID
+from datetime import datetime, timedelta, timezone
+from sqlalchemy import delete
 
-from app.config import ENABLE_NER, MAX_ATTEMPTS, PROCESSING_KEY, QUEUE_KEY
-
+from app.config import ENABLE_NER, JOB_RETENTION_HOURS, MAX_ATTEMPTS, PROCESSING_KEY, QUEUE_KEY
 from app.db import SessionLocal
 from app.masking import mask_text
 from app.models import Job
@@ -13,6 +13,7 @@ from app.redis_client import redis_client
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("worker")
+CLEANUP_INTERVAL = 600  # saniye
 
 def run_masking(text: str) -> str:
     text = mask_text(text)
@@ -39,6 +40,7 @@ def process(job_id: str) -> str:
         try:
             job.result_text = run_masking(job.input_text)
             job.status = "done"
+            job.input_text = None  # ham metin artık gerekmiyor
         except Exception:
             log.exception("job %s failed (attempt %s/%s)", job_id, job.attempts, MAX_ATTEMPTS)
             job.status = "queued" if job.attempts < MAX_ATTEMPTS else "failed"
@@ -61,6 +63,14 @@ def handle(job_id: str) -> None:
         pipe.lpush(QUEUE_KEY, job_id)
     pipe.execute()
 
+def cleanup_old_jobs() -> int:
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=JOB_RETENTION_HOURS)
+    with SessionLocal() as db:
+        result = db.execute(
+            delete(Job).where(Job.status.in_(("done", "failed")), Job.updated_at < cutoff)
+        )
+        db.commit()
+        return result.rowcount
 
 def recover_in_flight() -> None:
     count = 0
@@ -78,7 +88,13 @@ def main() -> None:
         
     log.info("worker started")
     recover_in_flight()
+    last_cleanup = float("-inf")
     while True:
+        if time.time() - last_cleanup > CLEANUP_INTERVAL:
+            count = cleanup_old_jobs()
+            if count:
+                log.info("cleaned up %s old job(s)", count)
+            last_cleanup = time.time()
         try:
             job_id = redis_client.blmove(QUEUE_KEY, PROCESSING_KEY, 5, "RIGHT", "LEFT")
         except redis.exceptions.RedisError:
