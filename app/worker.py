@@ -4,7 +4,8 @@ from uuid import UUID
 
 import redis
 
-from app.config import MAX_ATTEMPTS, PROCESSING_KEY, QUEUE_KEY
+from app.config import ENABLE_NER, MAX_ATTEMPTS, PROCESSING_KEY, QUEUE_KEY
+
 from app.db import SessionLocal
 from app.masking import mask_text
 from app.models import Job
@@ -13,6 +14,13 @@ from app.redis_client import redis_client
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("worker")
 
+def run_masking(text: str) -> str:
+    text = mask_text(text)
+    if ENABLE_NER:
+        from app.ner import mask_names
+
+        text = mask_names(text)
+    return text
 
 def process(job_id: str) -> str:
     """İşi işler ve son durumu döner: done, failed, queued (tekrar denenecek) ya da missing."""
@@ -29,7 +37,7 @@ def process(job_id: str) -> str:
         job.attempts += 1
         db.commit()
         try:
-            job.result_text = mask_text(job.input_text)
+            job.result_text = run_masking(job.input_text)
             job.status = "done"
         except Exception:
             log.exception("job %s failed (attempt %s/%s)", job_id, job.attempts, MAX_ATTEMPTS)
@@ -63,6 +71,11 @@ def recover_in_flight() -> None:
 
 
 def main() -> None:
+    if ENABLE_NER:
+        from app.ner import load_model
+
+        load_model()
+        
     log.info("worker started")
     recover_in_flight()
     while True:

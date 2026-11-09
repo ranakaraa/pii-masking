@@ -43,11 +43,14 @@ services:
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
   worker:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
     env_file: .env
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
+      ENABLE_NER: "true"
     depends_on:
       postgres:
         condition: service_healthy
@@ -55,7 +58,9 @@ services:
         condition: service_healthy
     volumes:
       - ./app:/code/app
+      - hf_cache:/models
     command: python -m app.worker
 
 volumes:
   pgdata:
+  hf_cache:
