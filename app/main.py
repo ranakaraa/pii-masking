@@ -5,7 +5,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db import Base, engine, get_db
+from app.db import engine, get_db
 from app.models import Job
 from app.redis_client import redis_client
 from app.schemas import JobCreate, JobOut
@@ -16,7 +16,6 @@ from app.security import require_api_key
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(engine)
     yield
 
 

@@ -1,2 +1,6 @@
 .env
+backup.sql
 debug_ner.py
+__pycache__/
+*.pyc
+.pytest_cache/
