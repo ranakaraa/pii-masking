@@ -1,4 +1,5 @@
 import uuid
+import logging
 from datetime import datetime, timedelta, timezone
 
 from app import worker
@@ -132,3 +133,14 @@ def test_cleanup_keeps_recent_and_unfinished_jobs(session_factory, monkeypatch):
 
     for job_id in (recent_done, old_queued, old_processing):
         assert _get_job(session_factory, job_id) is not None
+
+def test_process_does_not_log_job_text(session_factory, monkeypatch, caplog):
+    monkeypatch.setattr(worker, "SessionLocal", session_factory)
+    job_id = _create_job(session_factory, "Mail: ayse@example.com")
+
+    with caplog.at_level(logging.INFO, logger="worker"):
+        worker.process(job_id)
+
+    logged = " ".join(r.getMessage() + str(r.__dict__) for r in caplog.records)
+    assert job_id in logged
+    assert "ayse@example.com" not in logged

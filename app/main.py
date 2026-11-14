@@ -1,3 +1,5 @@
+import logging
+
 from contextlib import asynccontextmanager
 from uuid import UUID
 
@@ -11,6 +13,7 @@ from app.redis_client import redis_client
 from app.schemas import JobCreate, JobOut
 from app.config import QUEUE_KEY
 from app.security import require_api_key
+from app.logging_config import setup_logging
 
 
 
@@ -18,6 +21,8 @@ from app.security import require_api_key
 async def lifespan(app: FastAPI):
     yield
 
+setup_logging()
+log = logging.getLogger("api")
 
 app = FastAPI(title="PII Masking Service", lifespan=lifespan)
 
@@ -29,7 +34,8 @@ def health():
             conn.execute(text("SELECT 1"))
         redis_client.ping()
     except Exception as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        log.exception("health check failed")
+        raise HTTPException(status_code=503, detail="Dependency check failed")
     return {"status": "ok", "postgres": "ok", "redis": "ok"}
 
 
@@ -39,6 +45,7 @@ def create_job(payload: JobCreate, db: Session = Depends(get_db)):
     db.add(job)
     db.commit()
     redis_client.lpush(QUEUE_KEY, str(job.id))
+    log.info("job created", extra={"job_id": str(job.id)})
     return job
 
 
