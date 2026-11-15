@@ -13,10 +13,12 @@ spec:
       labels:
         app: api
     spec:
+      imagePullSecrets:
+        - name: ghcr-pull
       containers:
         - name: api
-          image: pii-api:local
-          imagePullPolicy: Never
+          image: ghcr.io/ranakaraa/pii-masking-api:sha-82a6469
+          imagePullPolicy: IfNotPresent
           command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
           ports:
             - containerPort: 8000
@@ -51,7 +53,6 @@ spec:
               memory: 128Mi
             limits:
               memory: 512Mi
----
 apiVersion: v1
 kind: Service
 metadata:

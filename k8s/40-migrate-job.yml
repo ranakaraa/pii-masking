@@ -8,10 +8,12 @@ spec:
   template:
     spec:
       restartPolicy: Never
+      imagePullSecrets:
+        - name: ghcr-pull
       containers:
         - name: migrate
-          image: pii-api:local
-          imagePullPolicy: Never
+          image: ghcr.io/ranakaraa/pii-masking-api:sha-82a6469
+          imagePullPolicy: IfNotPresent
           command: ["alembic", "upgrade", "head"]
           envFrom:
             - configMapRef:
